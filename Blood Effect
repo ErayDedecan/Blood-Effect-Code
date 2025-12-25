@@ -1,0 +1,61 @@
+func _spawn_blood_effect(enemy: Node2D) -> void:
+	if current_attack_type == "":
+		return
+	
+	var blood_scene_path: String = ""
+	match current_attack_type:
+		"q":
+			blood_scene_path = "res://Scenes/blood/blood_1.tscn"
+		"e":
+			blood_scene_path = "res://Scenes/blood_2.tscn"
+		"r":
+			blood_scene_path = "res://Scenes/blood_3.tscn"
+	
+	if blood_scene_path == "":
+		return
+	
+	# Load and instantiate the blood effect
+	var blood_scene = load(blood_scene_path)
+	if blood_scene:
+		var blood_instance = blood_scene.instantiate()
+		if blood_instance:
+			# Add blood effect as child of the enemy
+			enemy.add_child(blood_instance)
+			# Position it at the enemy's position (relative to enemy)
+			if blood_instance is Node2D:
+				blood_instance.position = Vector2.ZERO  # Position relative to enemy
+			
+			# The root node is the AnimatedSprite2D itself
+			var sprite: AnimatedSprite2D = blood_instance as AnimatedSprite2D
+			
+			if sprite and sprite.sprite_frames:
+				# Set animation to non-looping
+				for anim_name in sprite.sprite_frames.get_animation_names():
+					sprite.sprite_frames.set_animation_loop(anim_name, false)
+				
+				# Play the default animation
+				var anim_name = sprite.sprite_frames.get_animation_names()[0] if sprite.sprite_frames.get_animation_names().size() > 0 else "default"
+				sprite.play(anim_name)
+				
+				# Connect to animation_finished to remove when done
+				if not sprite.animation_finished.is_connected(_on_blood_animation_finished):
+					sprite.animation_finished.connect(_on_blood_animation_finished.bind(blood_instance))
+			
+			# Track it for cleanup
+			active_blood_effects.append(blood_instance)
+
+func _cleanup_blood_effects() -> void:
+	# Remove all tracked blood effects
+	for blood_effect in active_blood_effects:
+		if is_instance_valid(blood_effect):
+			blood_effect.queue_free()
+	active_blood_effects.clear()
+
+func _on_blood_animation_finished(blood_instance: Node2D) -> void:
+	# Remove the blood effect when its animation finishes
+	if is_instance_valid(blood_instance):
+		# Remove from tracking array
+		var index = active_blood_effects.find(blood_instance)
+		if index >= 0:
+			active_blood_effects.remove_at(index)
+		blood_instance.queue_free()
